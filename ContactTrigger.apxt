@@ -1,0 +1,9 @@
+trigger ContactTrigger on Contact (before update, after update) {
+    if (Trigger.isBefore && Trigger.isUpdate) {
+        ContactTriggerHandler.handleBeforeUpdate(Trigger.new, Trigger.oldMap);
+    }
+    
+    if (Trigger.isAfter && Trigger.isUpdate) {
+        ContactTriggerHandler.handleAfterUpdate(Trigger.new, Trigger.oldMap);
+    }
+}

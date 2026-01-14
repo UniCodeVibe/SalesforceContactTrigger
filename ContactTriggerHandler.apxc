@@ -1,0 +1,50 @@
+public class ContactTriggerHandler {
+    
+    public static void handleAfterUpdate(List<Contact> newContacts, Map<Id, Contact> oldMap) {
+    List<Task> tasksToCreate = new List<Task>();
+    
+    // 1. Query into a List instead of a single User variable.
+    // This prevents a "List has no rows" error if the title doesn't match.
+    List<User> directors = [SELECT Id FROM User WHERE Title = 'Director of Development' AND IsActive = true LIMIT 1];
+    
+    // 2. Determine the Owner ID (Use the Director if found, otherwise use the current user)
+    Id taskOwnerId;
+    if (!directors.isEmpty()) {
+        taskOwnerId = directors[0].Id;
+    } else {
+        // Fallback: Assign to the user who is currently saving the record
+        taskOwnerId = UserInfo.getUserId();
+        System.debug('Warning: No Director found. Falling back to Current User.');
+    }
+    
+    for (Contact newCon : newContacts) {
+        Contact oldCon = oldMap.get(newCon.Id);
+        
+        // 3. The Logic Check
+        if (newCon.Total_Donations__c > 10000 && (oldCon.Total_Donations__c <= 10000 || oldCon.Total_Donations__c == null)) {
+            tasksToCreate.add(new Task(
+                Subject = 'Call High-Value Donor: ' + newCon.LastName,
+                Priority = 'High',
+                Status = 'Not Started',
+                OwnerId = taskOwnerId,
+                WhoId = newCon.Id
+            ));
+        }
+    }
+    
+    if (!tasksToCreate.isEmpty()) {
+        insert tasksToCreate;
+    }
+}
+
+    public static void handleBeforeUpdate(List<Contact> newContacts, Map<Id, Contact> oldMap) {
+        for (Contact con : newContacts) {
+            Contact oldCon = oldMap.get(con.Id);
+            
+            // Update field directly in 'before' context - no DML 'update' needed!
+            if (con.Total_Donations__c > 10000 && oldCon.Total_Donations__c <= 10000) {
+                con.VIP_Status__c = 'Gold';
+            }
+        }
+    }
+}
